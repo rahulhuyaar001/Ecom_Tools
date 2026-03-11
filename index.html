@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Tools Hub</title>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  
+  <style>
+    /* Global Styles */
+    body {
+      margin: 0;
+      font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);
+      padding: 40px 20px;
+      box-sizing: border-box;
+    }
+
+    /* Side-by-side Layout Container */
+    .tools-wrapper {
+      display: flex;
+      gap: 30px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: stretch;
+      max-width: 1200px;
+      width: 100%;
+    }
+
+    /* ===============================
+       SHARED CARD STYLES (Glassmorphism)
+       =============================== */
+    .tool-card {
+      backdrop-filter: blur(15px);
+      border-radius: 20px;
+      padding: 40px;
+      flex: 1;
+      min-width: 320px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      border: 1px solid rgba(255,255,255,0.3);
+      display: flex;
+      flex-direction: column;
+      color: #fff;
+    }
+
+    /* DIFFERENT BACKGROUND COLORS FOR EACH TOOL */
+    .merger-card {
+      background: rgba(255, 255, 255, 0.15); /* White/Clear Tint */
+    }
+    .cropper-card {
+      background: rgba(40, 116, 240, 0.25); /* Blue Tint */
+    }
+    .rearranger-card {
+      background: rgba(156, 39, 176, 0.25); /* Purple Tint */
+    }
+
+    .tool-card h1 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 24px;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+    }
+    .tool-card p {
+      font-size: 14px;
+      margin-top: 0;
+      margin-bottom: 25px;
+      opacity: 0.9;
+    }
+
+    /* Shared Inputs & Buttons */
+    .tool-input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    .tool-input::placeholder {
+      color: rgba(255,255,255,0.7);
+    }
+    .tool-input[type="file"] {
+      cursor: pointer;
+    }
+
+    .tool-btn {
+      background: rgba(255,255,255,0.25);
+      border: 1px solid rgba(255,255,255,0.4);
+      padding: 12px 25px;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+      width: 100%;
+      margin-top: auto;
+    }
+    .tool-btn:hover {
+      background: rgba(255,255,255,0.4);
+    }
+    .tool-btn:disabled {
+      background: rgba(255,255,255,0.1);
+      cursor: not-allowed;
+      color: rgba(255,255,255,0.5);
+    }
+
+    .status {
+      margin-top: 15px;
+      font-size: 14px;
+      font-weight: bold;
+      min-height: 20px;
+    }
+    .success { color: #a5d6a7; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+    .error { color: #ef9a9a; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+
+    /* Specific to Merger */
+    #dropArea {
+      border: 2px dashed rgba(255,255,255,0.5);
+      padding: 30px;
+      border-radius: 15px;
+      margin-bottom: 20px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    #dropArea.hover {
+      border-color: #fff;
+      background: rgba(255,255,255,0.1);
+    }
+    ul#fileList {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 20px 0;
+      text-align: left;
+    }
+    ul#fileList li {
+      background: rgba(255,255,255,0.1);
+      margin: 5px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="tools-wrapper">
+    
+    <div class="tool-card merger-card">
+      <h1>Merge PDFs</h1>
+      <p>Combine multiple PDFs into one</p>
+
+      <div id="dropArea">Drag & Drop PDFs here or click to select</div>
+      <input type="file" id="pdfFiles" multiple accept="application/pdf" style="display:none;">
+
+      <ul id="fileList"></ul>
+
+      <button id="mergeBtn" class="tool-btn">Merge PDFs</button>
+      <div id="mergeStatus" class="status"></div>
+    </div>
+
+    <div class="tool-card cropper-card">
+      <h1>Crop Flipkart Labels</h1>
+      <p>Extract exact 4x6 inch label dimensions</p>
+
+      <input type="file" id="cropPdfInput" class="tool-input" accept="application/pdf" multiple>
+
+      <button id="cropBtn" class="tool-btn">Crop Label</button>
+      <div id="cropStatus" class="status"></div>
+    </div>
+
+    <div class="tool-card rearranger-card">
+      <h1>Rearrange Pages</h1>
+      <p>Reorder pages or extract specific ones</p>
+
+      <input type="file" id="rearrangePdfInput" class="tool-input" accept="application/pdf">
+      <input type="text" id="pageOrder" class="tool-input" placeholder="Example: 1,4,3,6">
+
+      <button id="rearrangeBtn" class="tool-btn">Rearrange PDF</button>
+      <div id="rearrangeStatus" class="status"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // Initialize PDFLib from global window object
+    const { PDFDocument } = PDFLib;
+
+    /* ==========================================
+       TOOL 1: PDF MERGER LOGIC
+       ========================================== */
+    const dropArea = document.getElementById('dropArea');
+    const pdfFilesInput = document.getElementById('pdfFiles');
+    const mergeBtn = document.getElementById('mergeBtn');
+    const fileList = document.getElementById('fileList');
+    const mergeStatus = document.getElementById('mergeStatus');
+
+    let selectedFiles = [];
+
+    dropArea.addEventListener('dragover', e => {
+      e.preventDefault(); dropArea.classList.add('hover');
+    });
+    dropArea.addEventListener('dragleave', e => {
+      e.preventDefault(); dropArea.classList.remove('hover');
+    });
+    dropArea.addEventListener('drop', e => {
+      e.preventDefault(); dropArea.classList.remove('hover');
+      handleFiles(e.dataTransfer.files);
+    });
+    dropArea.addEventListener('click', () => pdfFilesInput.click());
+    pdfFilesInput.addEventListener('change', e => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+      for (let file of files) {
+        if (file.type === "application/pdf") selectedFiles.push(file);
+      }
+      renderFileList();
+    }
+
+    function renderFileList() {
+      fileList.innerHTML = '';
+      selectedFiles.forEach((file) => {
+        const li = document.createElement('li');
+        li.textContent = file.name;
+        fileList.appendChild(li);
+      });
+    }
+
+    mergeBtn.addEventListener('click', async () => {
+      if (selectedFiles.length < 2) {
+        mergeStatus.textContent = 'Please select at least 2 PDFs.';
+        mergeStatus.className = 'status error';
+        return;
+      }
+
+      mergeBtn.textContent = 'Merging...';
+      mergeBtn.disabled = true;
+      mergeStatus.textContent = '';
+
+      try {
+        const mergedPdf = await PDFDocument.create();
+        for (let file of selectedFiles) {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await PDFDocument.load(arrayBuffer);
+          const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+          copiedPages.forEach(page => mergedPdf.addPage(page));
+        }
+
+        const mergedPdfBytes = await mergedPdf.save();
+        triggerDownload(mergedPdfBytes, 'merged.pdf');
+
+        mergeStatus.textContent = '✅ Merged Successfully!';
+        mergeStatus.className = 'status success';
+        selectedFiles = []; // Reset after success
+        renderFileList();
+      } catch (error) {
+        console.error(error);
+        mergeStatus.textContent = 'Error occurred during merging.';
+        mergeStatus.className = 'status error';
+      } finally {
+        mergeBtn.textContent = 'Merge PDFs';
+        mergeBtn.disabled = false;
+      }
+    });
+
+    /* ==========================================
+       TOOL 2: FLIPKART LABEL CROPPER LOGIC
+       ========================================== */
+    const cropPdfInput = document.getElementById('cropPdfInput');
+    const cropBtn = document.getElementById('cropBtn');
+    const cropStatus = document.getElementById('cropStatus');
+
+    cropBtn.addEventListener('click', async () => {
+      if (cropPdfInput.files.length === 0) {
+        cropStatus.textContent = 'Please upload a PDF file first.';
+        cropStatus.className = 'status error';
+        return;
+      }
+
+      try {
+        cropBtn.disabled = true;
+        cropBtn.textContent = 'Processing...';
+        cropStatus.textContent = '';
+
+        const newPdfDoc = await PDFDocument.create();
+        const LABEL_WIDTH = 4 * 72;  
+        const LABEL_HEIGHT = 6 * 72; 
+
+        for (const file of cropPdfInput.files) {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdfDoc = await PDFDocument.load(arrayBuffer);
+          const pages = pdfDoc.getPages();
+
+          for (const page of pages) {
+            const { width, height } = page.getSize(); 
+            const newPage = newPdfDoc.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
+            const embeddedPage = await newPdfDoc.embedPage(page);
+
+            const scaleFactor = 1.15; 
+            const scaledWidth = width * scaleFactor;
+            const scaledHeight = height * scaleFactor;
+            
+            const xCenterOffset = (LABEL_WIDTH - scaledWidth) / 2;
+            const yTopOffset = LABEL_HEIGHT - scaledHeight + 20;
+
+            newPage.drawPage(embeddedPage, {
+              x: xCenterOffset, y: yTopOffset,
+              xScale: scaleFactor, yScale: scaleFactor,
+            });
+          }
+        }
+
+        const pdfBytes = await newPdfDoc.save();
+        triggerDownload(pdfBytes, 'Flipkart_4x6_Label.pdf');
+
+        cropStatus.textContent = '✅ Cropped Successfully!';
+        cropStatus.className = 'status success';
+      } catch (error) {
+        console.error(error);
+        cropStatus.textContent = 'Error cropping the PDF.';
+        cropStatus.className = 'status error';
+      } finally {
+        cropBtn.disabled = false;
+        cropBtn.textContent = 'Crop Label';
+      }
+    });
+
+    /* ==========================================
+       TOOL 3: PDF PAGE REARRANGER LOGIC
+       ========================================== */
+    const rearrangePdfInput = document.getElementById('rearrangePdfInput');
+    const pageOrderInput = document.getElementById('pageOrder');
+    const rearrangeBtn = document.getElementById('rearrangeBtn');
+    const rearrangeStatus = document.getElementById('rearrangeStatus');
+
+    let rearrangePdfBytes = null;
+
+    rearrangePdfInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      rearrangePdfBytes = await file.arrayBuffer();
+    });
+
+    rearrangeBtn.addEventListener('click', async () => {
+      if (!rearrangePdfBytes) {
+        rearrangeStatus.textContent = "Please upload a PDF first.";
+        rearrangeStatus.className = 'status error';
+        return;
+      }
+
+      let orderText = pageOrderInput.value.replace(/\s+/g, "");
+      if (orderText === "") {
+        rearrangeStatus.textContent = "Enter page order (e.g., 1,4,3).";
+        rearrangeStatus.className = 'status error';
+        return;
+      }
+
+      try {
+        rearrangeBtn.disabled = true;
+        rearrangeBtn.textContent = 'Processing...';
+        rearrangeStatus.textContent = '';
+
+        const order = orderText.split(",").map(n => parseInt(n) - 1);
+        const pdfDoc = await PDFDocument.load(rearrangePdfBytes);
+        const newPdf = await PDFDocument.create();
+
+        const pages = await newPdf.copyPages(pdfDoc, order);
+        pages.forEach(p => newPdf.addPage(p));
+
+        const finalPdf = await newPdf.save();
+        triggerDownload(finalPdf, 'rearranged.pdf');
+
+        rearrangeStatus.textContent = "✅ Rearranged Successfully!";
+        rearrangeStatus.className = 'status success';
+      } catch (err) {
+        console.error(err);
+        rearrangeStatus.textContent = "Error! Check if page numbers are valid.";
+        rearrangeStatus.className = 'status error';
+      } finally {
+        rearrangeBtn.disabled = false;
+        rearrangeBtn.textContent = 'Rearrange PDF';
+      }
+    });
+
+    /* ==========================================
+       UTILITY: REUSABLE DOWNLOAD FUNCTION
+       ========================================== */
+    function triggerDownload(pdfBytes, filename) {
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
